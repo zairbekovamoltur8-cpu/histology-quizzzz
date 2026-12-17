@@ -1,0 +1,223 @@
+
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Гистология — интерактивный тест с проверкой ответов</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'media',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Плавные переходы и аккуратная прокрутка для панели блоков */
+    .blocks-scroll::-webkit-scrollbar {
+      height: 6px;
+    }
+    .blocks-scroll::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.35);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-blue-500/20">
+  <!-- Верхняя навигационная панель и прогресс -->
+  <header class="sticky top-0 z-30 border-b border-slate-200/90 bg-white/90 backdrop-blur dark:border-slate-800 dark:bg-slate-900/90">
+    <div class="mx-auto max-w-4xl px-4 py-3 sm:px-6">
+      <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 class="text-lg font-bold tracking-tight sm:text-xl">
+            Тест-викторина по гистологии
+          </h1>
+          <p id="statsSummary" class="text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
+            Загрузка вопросов...
+          </p>
+        </div>
+
+        <!-- Счётчик верных ответов и кнопки управления -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-100/80 px-3 py-1.5 text-xs font-semibold dark:border-slate-700 dark:bg-slate-800/80 sm:text-sm">
+            <span class="text-emerald-600 dark:text-emerald-400" id="scoreCorrect">Верно: 0</span>
+            <span class="text-slate-400">/</span>
+            <span class="text-slate-700 dark:text-slate-200" id="scoreAnswered">Отвечено: 0</span>
+          </div>
+
+          <button
+            type="button"
+            id="toggleFeedbackBtn"
+            class="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 active:scale-[0.99] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 sm:text-sm"
+            title="Переключить режим мгновенной подсказки при выборе ответа"
+          >
+            Проверка сразу: ВКЛ
+          </button>
+
+          <button
+            type="button"
+            id="openGuideBtn"
+            class="rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 dark:border-blue-800/70 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60 sm:text-sm"
+          >
+            GitHub Pages
+          </button>
+        </div>
+      </div>
+
+      <!-- Навигация по блокам вопросов -->
+      <nav aria-label="Блоки вопросов" id="blocksNav" class="blocks-scroll mt-3 flex gap-2 overflow-x-auto pb-1">
+        <!-- Кнопки блоков рендерятся скриптом -->
+      </nav>
+
+      <!-- Полоса общего прогресса -->
+      <div class="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+        <div id="progressBar" class="h-full rounded-full bg-blue-600 transition-all duration-300 dark:bg-blue-500" style="width: 0%"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Основной контент -->
+  <main class="mx-auto max-w-4xl px-4 py-6 sm:px-6">
+    <!-- Уведомление / модальное сообщение вместо alert/confirm -->
+    <div id="statusBanner" class="mb-4 hidden rounded-2xl border px-4 py-3 text-sm font-medium transition-all"></div>
+
+    <!-- Карточка вопроса -->
+    <article class="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:p-7">
+      <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-slate-500 dark:text-slate-400 sm:text-sm">
+        <span id="sectionBadge" class="inline-flex items-center rounded-lg bg-slate-100 px-2.5 py-1 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+          Раздел
+        </span>
+        <span id="questionPosition">Вопрос 1 из 100</span>
+      </div>
+
+      <h2 id="questionText" class="mt-4 text-base font-bold leading-snug text-slate-900 dark:text-white sm:text-xl">
+        Текст вопроса
+      </h2>
+
+      <!-- Варианты ответа -->
+      <div id="optionsList" class="mt-5 space-y-2.5" role="radiogroup" aria-labelledby="questionText">
+        <!-- Варианты рендерятся скриптом -->
+      </div>
+
+      <!-- Блок мгновенной обратной связи (Верно / Неверно + Правильный ответ) -->
+      <div id="feedbackBox" class="mt-5 hidden rounded-2xl border p-4 transition-all">
+        <div class="flex flex-col gap-1.5 sm:flex-row sm:items-center sm:justify-between">
+          <div id="verdictLabel" class="text-base font-extrabold tracking-tight"></div>
+          <div id="verdictHint" class="text-xs text-slate-500 dark:text-slate-400"></div>
+        </div>
+        <div id="correctAnswerDisplay" class="mt-2 rounded-xl bg-white/80 px-3.5 py-2.5 text-sm font-medium text-slate-800 dark:bg-slate-950/60 dark:text-slate-100"></div>
+      </div>
+
+      <!-- Кнопки перехода между вопросами -->
+      <div class="mt-6 flex flex-col gap-3 border-t border-slate-100 pt-5 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
+        <div class="flex items-center gap-2.5">
+          <button
+            type="button"
+            id="prevBtn"
+            class="flex-1 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 sm:flex-none"
+          >
+            ← Назад
+          </button>
+          <button
+            type="button"
+            id="nextBtn"
+            class="flex-1 rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-blue-500 dark:hover:bg-blue-600 sm:flex-none"
+          >
+            Далее →
+          </button>
+        </div>
+
+        <!-- Сброс текущего блока с двухшаговым подтверждением без confirm() -->
+        <div class="flex items-center justify-end gap-2">
+          <button
+            type="button"
+            id="resetBlockBtn"
+            class="rounded-xl border border-rose-200 bg-rose-50/70 px-3.5 py-2 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-900/60 sm:text-sm"
+          >
+            Сбросить ответы блока
+          </button>
+          <button
+            type="button"
+            id="confirmResetBtn"
+            class="hidden rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-rose-700 sm:text-sm"
+          >
+            Подтвердить сброс
+          </button>
+        </div>
+      </div>
+    </article>
+
+    <!-- Информационный блок о публикации на GitHub Pages -->
+    <section id="githubGuide" class="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="text-base font-bold text-slate-900 dark:text-white">
+          Как опубликовать этот тест на GitHub Pages
+        </h3>
+        <button
+          type="button"
+          id="copyHtmlBtn"
+          class="rounded-xl border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+        >
+          Копировать код страницы
+        </button>
+      </div>
+      <ol class="mt-3 list-decimal space-y-1.5 pl-5 text-xs leading-relaxed text-slate-600 dark:text-slate-300 sm:text-sm">
+        <li>Создайте новый репозиторий на <strong>GitHub</strong> (например, <code class="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">histology-quiz</code>).</li>
+        <li>Сохраните этот код в файл с именем <code class="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">index.html</code> в корне репозитория и загрузите через веб-интерфейс (<em>Add file → Upload files</em>) или через <code class="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">git push</code>.</li>
+        <li>В репозитории откройте вкладку <strong>Settings → Pages</strong>, в разделе <em>Build and deployment → Branch</em> выберите ветку <code class="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">main</code> (папка <code class="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">/ (root)</code>) и нажмите <strong>Save</strong>.</li>
+        <li>Через 1–2 минуты сайт откроется по адресу <code class="rounded bg-slate-100 px-1.5 py-0.5 dark:bg-slate-800">https://&lt;ваш-логин&gt;.github.io/&lt;имя-репозитория&gt;/</code>.</li>
+      </ol>
+      <p class="mt-3 text-xs text-slate-500 dark:text-slate-400">
+        Все ответы и счётчик сохраняются локально в <code class="rounded bg-slate-100 px-1 py-0.5 dark:bg-slate-800">localStorage</code> вашего браузера.
+      </p>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * Исходный массив вопросов из файла histology_quiz_497.html.
+     * Дополняется полем `correct` (индекс правильного варианта 0..4), вычисленным
+     * функцией `resolveCorrectIndex` по стандартам медицинской гистологии.
+     */
+    const RAW_DATA = [
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "1. К органам центральной нервной системы относятся:", "options": ["А. спинальные ганглии;", "B. периферические нервы;", "C. интрамуральные ганглии;", "D. головной мозг;", "E. вегетативные ганглии."]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "2. Цитоархитектоника коры головного мозга -  это закономерное расположение:", "options": ["A. пирамдных нейронов коры;", "B. нервных волокон коры;", "C. нервных клеток коры;", "D. глиальных клеток коры", "E. кровеносных сосудов коры"]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "3. Миелоархитектоника коры головного мозга -  это закономерное расположение:", "options": ["A. пирамдных нейронов коры;", "B. нервных волокон коры;", "C. нервных клеток коры;", "D. глиальных клеток коры", "E. кровеносных сосудов коры"]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "4. Слой коры больших полушарий головного мозга, содержащий крупные нейроны пирамидной формы:", "options": ["A. молекулярный;", "B. ганглионарный;", "C. зернистый;", "D. полиморфный", "E. пирамидный."]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "5. Слой коры больших полушарий головного мозга, содержащий клетки разнообразной формы:", "options": ["А. зернистый;", "B. пирамидный;", "C. ганглионарный;", "D. полиморфный", "E. молекулярный."]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "6. Желудочки головного мозга и центральный канал спинного мозга выстланы клетками:", "options": ["A. астроцитами;", "B. эпендимоцитами;", "C. олигодендроглиоцитами;", "D. микроглии", "E. звездчатыми."]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "7. Наружный слой коры мозжечка называется:", "options": ["A. полиморфный;", "B. молекулярный;", "C. пирамидный;", "D. зернистый", "E. ганглионарный"]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "8. Аксоны корзинчатых нейроцитов мозжечка образуют синапсы с клетками:", "options": ["A. Беца;", "B. Пуркинье;", "C. звездчатыми;", "D. зернами", "E. Гольджи."]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "9. Лазящие нервные волокна в мозжечке заканчиваются на:", "options": ["А. грушевидных клетках;", "B. корзинчатых клетках;", "C. клетках-зернах;", "D. клетках Гольджи.", "E. клетках Догеля."]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "10. Возбуждение от моховидных волокон к грушевидным клеткам передают:", "options": ["А. корзинчатые клетки;", "B. клетки Гольджи;", "C. клетки-зерна;", "D. пирамидные клетки", "E. клетки Догеля."]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "11. Передние рога спинного мозга содержат нейроны:", "options": ["А. чувствительные;", "B. моторные;", "C. секреторные;", "D. ассоциативные;", "E. афферентные."]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "12. Передние рога спинного мозга содержат:", "options": ["А. двигательные нейроны;", "B. чувствительные нейроны;", "C. ассоциативные нейроны;", "D. вегетативные ядра", "E. комиссуральные нейроны."]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "13. Моторные нейроны спинного мозга расположены в:", "options": ["А. задних рогах;", "B. передних рогах;", "C. боковых рогах;", "D. задних канатиках.", "E. передних канатиках."]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "14. Через задние корешки спинного мозга проходят:", "options": ["А. афферентные нервные волокна;", "B. эфферентные нервные волокна.", "C. преганглионарные нервные волокна;", "D. постганглионарные нервные волокна", "E. смешанные нервные волокна."]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "15. Задние рога спинного мозга содержат:", "options": ["А. двигательные нейроны;", "B. чувствительные нейроны;", "C. ассоциативные нейроны;", "D. вегетативные ядра.", "E. двигательные ядра."]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "16. Ядро Кларка спинного мозга расположено в:", "options": ["А. передних рогах;", "B. боковых рогах;", "C. боковых канатиках;", "D. задних рогах.", "E. передних канатиках."]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "17. Паутинную оболочку спинного мозга образует:", "options": ["А. ретикулярная волокнистая соединительная ткань", "B. рыхлая волокнистая неоформленная соединительная ткань;", "C. плотная волокнистая оформленная соединительная ткань;", "D. плотная волокнистая неоформленная соединительная ткань", "E. слизистая волокнистая соединительная ткань."]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "18. Оболочка, прилежащая к белому веществу спинного мозга, называется:", "options": ["А. паутинная;", "B. твердая мозговая;", "C. периневрий;", "D. мягкая мозговая", "E. эпиневрий."]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "19. Где располагаются тела чувствительных нейронов соматической рефлекторной дуги?", "options": ["А. в спинномозговых узлах;", "B. в задних рогах спинного мозга;", "C. в передних рогах спинного мозга;", "D. в боковых рогах спинного мозга.", "E. в вегетативных узлах."]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "20. Псевдоуниполярные нейроны расположены:", "options": ["А. в мозжечке;", "B. в коре больших полушарий;", "C. в вегетативном ганглии;", "D. в спинальном ганглии", "E. в задних рогах."]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "21. Нейроциты спинальных ганглиев окружены:", "options": ["А. волокнистыми астроцитами;", "B. плазматическими астроцитами;", "C. олигодендроглиоцитами;", "D. микроглией", "E. эпендимоцитами."]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "22. Какими клетками нейроглии окружены нейроны спинномозговых узлов?", "options": ["А. волокнистыми астроцитами;", "B. микроглииальными клетками;", "C. эпендимоглиальными клетками;", "D. олигодендроглиоцитами", "E. протоплазматическими клетками"]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "23. Функцию восприятия возбуждения в спинальном ганглии выполняют:", "options": ["А. соединительная ткань стромы;", "B. соединительная ткань капсулы;", "C. псевдоуниполярные нейроциты;", "D. глиальные микроглиоциты,", "E. глиальные олигодендроглиоциты."]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "24. Вегетативные нервные ганглии развиваются из:", "options": ["А. ганглиозной пластинки;", "B. краевой вуали;", "C. нервной трубки;", "D. эластической пластинки", "E. эпендимного слоя."]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "25. Клетки Догеля I и II типа расположены:", "options": ["А. в спинномозговом ганглии;", "B. в вегетативном ганглии;", "C. в спинном мозге;", "D. в мозжечке.", "E. в коре полушарий"]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "26. Чем окружено каждое нервное волокно?", "options": ["А. периневрием;", "B. эпиневрием;", "C. эндотенонием;", "D. эндоневрием;", "E. перитенонием."]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "27. Какие нейроциты в коре мозжечка являются активирующими:", "options": ["А. большие звездчатые", "В. малые звездчатые", "С. корзинчатые", "D. малые клетки Гольджи", "E. малые клетки зерна"]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "28. В условном эксперименте в процессе развития нервной трубки разрушены спонгиобласты. Какие нарушения возникнут при дальнейшей дифференцировке нервной ткани?", "options": ["A. нарушится развитие спинальных ганглиев;", "B. нарушится развитие вегетативных ганглиев;", "C. нарушится развитие надпочечников;", "D. нарушится развитие микроглии;", "Е. нарушится развитие макроглии."]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "29. В гистологическом препарате представлен орган нервной системы, который содержит серое и белое вещество. Серое вещество размещено по периферии. Нейроны в нем образуют три слоя: молекулярный, ганглионарный и зернистый. Какому органу принадлежат данные морфологические признаки?", "options": ["А. коре полушарий", "В. спинному мозгу", "С. продолговатому мозгу", "D. мосту мозга", "Е. коре мозжечка"]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "30. Алкогольная интоксикация, как правило, сопровождается нарушением координации движения и равновесия, в результате повреждения структурных элементов мозжечка. Функция каких клеток мозжечка нарушается в первую очередь?", "options": ["A. Звездчатых клеток", "B. Корзинчатых клеток", "C. клеток Беца", "D. клеток Пуркинье", "E. Зернистых клеток"]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "31. В гистологическом препарате определяется кора мозжечка, которая содержит грушевидные, корзинчатые, звездчатые нейроны, клетки-зерна. Назовите нейроциты, которые входят в состав молекулярного слоя.", "options": ["A. грушевидные, звездчатые, пирамидные;", "B. звездчатые, пирамидные веретеновидные;", "C. клетки-зерна, большие звездчатые,", "D. малые звездчатые, веретеновидные;", "E. корзинчатые, малые и большие звездчатые."]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "32. В гистологическом препарате органа нервной системы, определяются нейроны грушевидной, звездчатой, веретеновидной формы, клетки-зерна. Какие из названных клеток являются эфферентными нейронами мозжечка?", "options": ["A. грушевидные нейроны", "B. клетки-зерна", "C. пирамидные нейроны", "D. звездчатые нейроны", "E. горизонтальные нейроны"]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "33. В гистологическом препарате определяется орган, который состоит из серого и белого вещества. Серое вещество располагается на периферии и имеет 6 слоев: молекулярный, внешний зернистый, пирамидный, внутренний зернистый, ганглионарный и слой полиморфных клеток. Укажите структуру, которой принадлежат данные морфологические признаки", "options": ["A. мозжечок", "B. продолговатый мозг", "C. кора больших полушарий", "D. спинномозговой узел", "E. спинной мозг."]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "34. В гистологическом препарате определяется орган, который состоит из серого и белого вещества. Серое вещество располагается в центре и состоит из пучковых, корешковых и ассоциативных нейронов. Назовите орган, для которого характерны данные морфологические признаки.", "options": ["A. большие полушария", "B. продолговатый мозг", "C. мозжечок", "D. спинномозговой ганглий", "E. спинной мозг."]},
+      {"section": "НЕРВНАЯ СИСТЕМА", "question": "35. Алкогольная интоксикация, как правило, сопровождается нарушением координации движения и равновесия, в результате повреждения структурных элементов мозжечка. Функция каки
